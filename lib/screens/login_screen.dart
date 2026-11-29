@@ -39,8 +39,14 @@ class _LoginScreenState extends State<LoginScreen> {
             key: _formKey,
             child: Column(
               children: [
-                Icon(Icons.menu_book, size: 80, color: Theme.of(context).colorScheme.primary),
+                CircleAvatar(
+                  radius: 45,
+                  backgroundColor: Colors.teal.shade50,
+                  child: const Icon(Icons.menu_book, size: 50, color: Colors.teal),
+                ),
+                const SizedBox(height: 12),
                 const Text('Book Store', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+                const Text('Login to continue', style: TextStyle(color: Colors.grey)),
                 const SizedBox(height: 32),
                 AppTextField(
                   controller: _email,

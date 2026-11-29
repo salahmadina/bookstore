@@ -20,6 +20,8 @@ class ProductCard extends StatelessWidget {
         MaterialPageRoute(builder: (_) => ProductDetailsScreen(product: product)),
       ),
       child: Card(
+        elevation: 2,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -31,6 +33,9 @@ class ProductCard extends StatelessWidget {
                   Image.network(
                     product.image,
                     fit: BoxFit.cover,
+                    loadingBuilder: (context, child, progress) => progress == null
+                        ? child
+                        : const Center(child: CircularProgressIndicator(strokeWidth: 2)),
                     errorBuilder: (_, __, ___) => const Icon(Icons.book, size: 48),
                   ),
                   Positioned(
