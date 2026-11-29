@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "419346505399",
+    "project_id": "athar-91d52",
+    "storage_bucket": "athar-91d52.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:419346505399:android:df83bc13be5607a22d3732",
+        "android_client_info": {
+          "package_name": "com.example.bookstore"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBjVlF9hGvG26Ei3_17mPlvAmewNBk_phE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
