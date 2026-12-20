@@ -15,11 +15,14 @@ class ProductService {
         );
   }
 
-  // Adds the sample products to Firestore. Press it only ONE time.
+  // Adds the sample products to Firestore.
+  // The document id is the image name (e.g. "alchemist"), so pressing this
+  // again replaces the products instead of making duplicates.
   Future<void> addSampleProducts() async {
     final batch = FirebaseFirestore.instance.batch();
     for (final product in sampleProducts) {
-      batch.set(_products.doc(), product);
+      final id = (product['image'] as String).split('/').last.split('.').first;
+      batch.set(_products.doc(id), product);
     }
     await batch.commit();
   }

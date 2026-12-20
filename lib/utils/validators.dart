@@ -5,9 +5,12 @@ String? validateName(String? value) {
   return null;
 }
 
+// Simple email check: text@text.text (no spaces)
+final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
 String? validateEmail(String? value) {
   if (value == null || value.trim().isEmpty) return 'Enter your email';
-  if (!value.contains('@') || !value.contains('.')) return 'Enter a valid email';
+  if (!_emailPattern.hasMatch(value.trim())) return 'Enter a valid email';
   return null;
 }
 

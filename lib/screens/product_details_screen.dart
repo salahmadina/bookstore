@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import '../models/product.dart';
 import '../providers/cart_provider.dart';
 import '../providers/favorites_provider.dart';
+import '../utils/format.dart';
+import '../widgets/product_image.dart';
 
 // Shows the image, name, price and description of one product.
 class ProductDetailsScreen extends StatelessWidget {
@@ -13,6 +15,7 @@ class ProductDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isFavorite = context.watch<FavoritesProvider>().isFavorite(product.id);
+    final primary = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
       appBar: AppBar(
@@ -31,13 +34,13 @@ class ProductDetailsScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              height: 300,
-              width: double.infinity,
-              child: Image.network(
-                product.image,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(Icons.book, size: 100),
+            // Big photo with rounded bottom corners
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+              child: SizedBox(
+                height: 320,
+                width: double.infinity,
+                child: ProductImage(path: product.image),
               ),
             ),
             Padding(
@@ -45,6 +48,8 @@ class ProductDetailsScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Chip(label: Text(product.category)),
+                  const SizedBox(height: 8),
                   Text(
                     product.title,
                     style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
@@ -52,12 +57,8 @@ class ProductDetailsScreen extends StatelessWidget {
                   Text('by ${product.author}', style: const TextStyle(color: Colors.grey)),
                   const SizedBox(height: 8),
                   Text(
-                    '${product.price.toStringAsFixed(0)} EGP',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
+                    formatPrice(product.price),
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: primary),
                   ),
                   const SizedBox(height: 16),
                   const Text('Description', style: TextStyle(fontWeight: FontWeight.bold)),

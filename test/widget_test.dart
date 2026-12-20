@@ -1,30 +1,41 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:bookstore/models/product.dart';
+import 'package:bookstore/utils/format.dart';
+import 'package:bookstore/utils/validators.dart';
 
-import 'package:bookstore/main.dart';
-
+// Simple tests for the logic that does not need Firebase.
+// Run them with: flutter test
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  group('validators', () {
+    test('email', () {
+      expect(validateEmail(''), isNotNull);
+      expect(validateEmail('abc'), isNotNull);
+      expect(validateEmail('a@b'), isNotNull);
+      expect(validateEmail('a b@c.com'), isNotNull);
+      expect(validateEmail('ahmed@mail.com'), isNull);
+    });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    test('password', () {
+      expect(validatePassword('123'), isNotNull);
+      expect(validatePassword('123456'), isNull);
+    });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    test('name', () {
+      expect(validateName('  '), isNotNull);
+      expect(validateName('Sara'), isNull);
+    });
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('formatPrice', () {
+    expect(formatPrice(180), '180 EGP');
+    expect(formatPrice(99.6), '100 EGP');
+  });
+
+  test('Product.fromMap fills missing fields', () {
+    final p = Product.fromMap('x1', {'title': 'Book', 'price': 50});
+    expect(p.id, 'x1');
+    expect(p.title, 'Book');
+    expect(p.author, '');
+    expect(p.price, 50.0);
   });
 }

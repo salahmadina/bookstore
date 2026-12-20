@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import '../models/product.dart';
 import '../services/product_service.dart';
-import '../widgets/product_card.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/product_grid.dart';
 
 // Shows all products, with search and category filter.
 class HomeScreen extends StatefulWidget {
@@ -23,21 +24,16 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(title: const Text('Book Store')),
       body: Column(
         children: [
-          // Search bar
+          // Search bar (its look comes from the theme)
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 hintText: 'Search by title or author',
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
+                prefixIcon: Icon(Icons.search),
               ),
-              onChanged: (value) => setState(() => _search = value.toLowerCase()),
+              onChanged: (value) =>
+                  setState(() => _search = value.trim().toLowerCase()),
             ),
           ),
           // Category chips
@@ -46,16 +42,17 @@ class _HomeScreenState extends State<HomeScreen> {
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              children: _categories
-                  .map((c) => Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: ChoiceChip(
-                          label: Text(c),
-                          selected: _category == c,
-                          onSelected: (_) => setState(() => _category = c),
-                        ),
-                      ))
-                  .toList(),
+              children: [
+                for (final c in _categories)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: ChoiceChip(
+                      label: Text(c),
+                      selected: _category == c,
+                      onSelected: (_) => setState(() => _category = c),
+                    ),
+                  ),
+              ],
             ),
           ),
           // Products grid
@@ -78,19 +75,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 }).toList();
 
                 if (products.isEmpty) {
-                  return const Center(child: Text('No products found'));
+                  return const EmptyState(
+                    icon: Icons.search_off,
+                    message: 'No products found',
+                  );
                 }
-                return GridView.builder(
-                  padding: const EdgeInsets.all(12),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    childAspectRatio: 0.65,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                  ),
-                  itemCount: products.length,
-                  itemBuilder: (_, i) => ProductCard(product: products[i]),
-                );
+                return ProductGrid(products: products);
               },
             ),
           ),

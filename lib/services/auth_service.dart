@@ -18,8 +18,9 @@ class AuthService {
           .doc(result.user!.uid)
           .set({'name': name, 'email': email});
       return null;
-    } on FirebaseAuthException catch (e) {
-      return e.message;
+    } on FirebaseException catch (e) {
+      // FirebaseException covers both Auth errors and Firestore errors.
+      return e.message ?? 'Something went wrong, try again';
     }
   }
 
@@ -28,7 +29,7 @@ class AuthService {
       await _auth.signInWithEmailAndPassword(email: email, password: password);
       return null;
     } on FirebaseAuthException catch (e) {
-      return e.message;
+      return e.message ?? 'Something went wrong, try again';
     }
   }
 

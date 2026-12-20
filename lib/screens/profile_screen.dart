@@ -11,18 +11,23 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = FirebaseAuth.instance.currentUser!;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const CircleAvatar(radius: 40, child: Icon(Icons.person, size: 40)),
+          CircleAvatar(
+            radius: 40,
+            backgroundColor: Colors.teal.shade50,
+            child: const Icon(Icons.person, size: 40, color: Colors.teal),
+          ),
           const SizedBox(height: 12),
-          // Read the user's name from Firestore
-          FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-            future: FirebaseFirestore.instance.collection('users').doc(user?.uid).get(),
+          // Read the user's name from Firestore. A stream (not a one-time read)
+          // so the name appears even if it was saved a moment after sign up.
+          StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots(),
             builder: (context, snapshot) {
               final name = snapshot.data?.data()?['name'] ?? '';
               return Text(
@@ -33,34 +38,45 @@ class ProfileScreen extends StatelessWidget {
             },
           ),
           Text(
-            user?.email ?? '',
+            user.email ?? '',
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.grey),
           ),
           const SizedBox(height: 24),
-          ListTile(
-            leading: const Icon(Icons.receipt_long),
-            title: const Text('Order History'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const OrdersScreen()),
+          // White card that holds the menu items
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.receipt_long),
+                  title: const Text('Order History'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const OrdersScreen()),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.library_add),
+                  title: const Text('Add sample products'),
+                  subtitle: const Text('Safe to press again, no duplicates'),
+                  onTap: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    try {
+                      await ProductService().addSampleProducts();
+                      messenger.showSnackBar(const SnackBar(content: Text('Sample products added')));
+                    } catch (e) {
+                      messenger.showSnackBar(SnackBar(content: Text('Error: $e')));
+                    }
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.logout, color: Colors.red),
+                  title: const Text('Logout'),
+                  onTap: () => AuthService().logout(),
+                ),
+              ],
             ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.library_add),
-            title: const Text('Add sample products (press one time)'),
-            onTap: () async {
-              await ProductService().addSampleProducts();
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(const SnackBar(content: Text('Sample products added')));
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.logout, color: Colors.red),
-            title: const Text('Logout'),
-            onTap: () => AuthService().logout(),
           ),
         ],
       ),

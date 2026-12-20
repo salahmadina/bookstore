@@ -1,6 +1,6 @@
 // Sample products. They are added to Firestore one time from the Profile screen.
-// Image links are placeholders: you can replace them with real book cover links.
-String _img(String name) => 'https://picsum.photos/seed/$name/300/400';
+// Each 'image' is a photo in assets/images/ (see assets/images/README.md for the list).
+String _img(String name) => 'assets/images/$name.jpg';
 
 final List<Map<String, dynamic>> sampleProducts = [
   // Novels
