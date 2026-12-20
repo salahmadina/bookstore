@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
-import '../services/product_service.dart';
 import 'orders_screen.dart';
 
 // User name, email, order history and logout.
@@ -55,20 +54,6 @@ class ProfileScreen extends StatelessWidget {
                     context,
                     MaterialPageRoute(builder: (_) => const OrdersScreen()),
                   ),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.library_add),
-                  title: const Text('Add sample products'),
-                  subtitle: const Text('Safe to press again, no duplicates'),
-                  onTap: () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    try {
-                      await ProductService().addSampleProducts();
-                      messenger.showSnackBar(const SnackBar(content: Text('Sample products added')));
-                    } catch (e) {
-                      messenger.showSnackBar(SnackBar(content: Text('Error: $e')));
-                    }
-                  },
                 ),
                 ListTile(
                   leading: const Icon(Icons.logout, color: Colors.red),

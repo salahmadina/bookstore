@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-// Shows a product photo. One widget used everywhere (card, details, cart).
-// - 'assets/...' paths are loaded from the assets folder.
-// - 'http...' links (old data) are loaded from the internet.
+// Shows a product photo from the assets folder (assets/images/).
+// One widget used everywhere (card, details, cart).
 // If the file is missing, a grey placeholder with the file name is shown,
 // so you know which photo you still have to add.
 class ProductImage extends StatelessWidget {
@@ -14,16 +13,16 @@ class ProductImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isNetwork = path.startsWith('http');
-    return isNetwork
-        ? Image.network(path, width: width, height: height, fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => _placeholder())
-        : Image.asset(path, width: width, height: height, fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => _placeholder());
+    return Image.asset(
+      path,
+      width: width,
+      height: height,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => _placeholder(),
+    );
   }
 
   Widget _placeholder() {
-    final name = path.split('/').last;
     return Container(
       width: width,
       height: height,
@@ -34,13 +33,12 @@ class ProductImage extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.image_outlined, color: Colors.grey.shade500, size: 32),
-          if (name.isNotEmpty)
-            Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
-            ),
+          Text(
+            path.split('/').last, // the file name you must add
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
+          ),
         ],
       ),
     );

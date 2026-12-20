@@ -15,10 +15,11 @@ class ProductService {
         );
   }
 
-  // Adds the sample products to Firestore.
-  // The document id is the image name (e.g. "alchemist"), so pressing this
-  // again replaces the products instead of making duplicates.
-  Future<void> addSampleProducts() async {
+  // Adds the sample products to Firestore, only if there are no products yet.
+  // The document id is the image name (e.g. "alchemist").
+  Future<void> addSampleProductsIfEmpty() async {
+    final existing = await _products.limit(1).get();
+    if (existing.docs.isNotEmpty) return;
     final batch = FirebaseFirestore.instance.batch();
     for (final product in sampleProducts) {
       final id = (product['image'] as String).split('/').last.split('.').first;

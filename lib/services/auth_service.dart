@@ -20,7 +20,7 @@ class AuthService {
       return null;
     } on FirebaseException catch (e) {
       // FirebaseException covers both Auth errors and Firestore errors.
-      return e.message ?? 'Something went wrong, try again';
+      return _friendlyMessage(e);
     }
   }
 
@@ -29,9 +29,31 @@ class AuthService {
       await _auth.signInWithEmailAndPassword(email: email, password: password);
       return null;
     } on FirebaseAuthException catch (e) {
-      return e.message ?? 'Something went wrong, try again';
+      return _friendlyMessage(e);
     }
   }
 
   Future<void> logout() => _auth.signOut();
+
+  // Turns a Firebase error code into a short message the user understands.
+  String _friendlyMessage(FirebaseException e) {
+    switch (e.code) {
+      case 'invalid-credential': // newer Firebase: wrong email OR wrong password
+      case 'wrong-password':
+      case 'user-not-found':
+        return 'Wrong email or password';
+      case 'invalid-email':
+        return 'Enter a valid email';
+      case 'email-already-in-use':
+        return 'This email already has an account';
+      case 'weak-password':
+        return 'Password is too weak (use at least 6 characters)';
+      case 'too-many-requests':
+        return 'Too many attempts, try again later';
+      case 'network-request-failed':
+        return 'No internet connection';
+      default:
+        return 'Something went wrong, try again';
+    }
+  }
 }
