@@ -1,6 +1,6 @@
 // Sample products. They are added to Firestore one time from the Profile screen.
 // Each 'image' is a photo in assets/images/ (see assets/images/README.md for the list).
-String _img(String name) => 'assets/images/$name.jpg';
+String _img(String name) => 'assets/images/$name.png';
 
 final List<Map<String, dynamic>> sampleProducts = [
   // Novels
