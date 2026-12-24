@@ -1,4 +1,4 @@
-# Book Store App: Full Explanation
+# ATHAR App: Full Explanation
 
 Read this file from top to bottom. The order is the same order the app runs, so each part only uses things you already learned.
 

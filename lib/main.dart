@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import 'firebase_options.dart'; // created by the "flutterfire configure" command
 import 'providers/cart_provider.dart';
 import 'providers/favorites_provider.dart';
@@ -26,15 +27,16 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => FavoritesProvider()),
       ],
       child: MaterialApp(
-        title: 'Book Store',
+        title: 'ATHAR',
         debugShowCheckedModeBanner: false,
         theme: appTheme,
-        // If the user is logged in show the app, if not show the login screen.
         home: StreamBuilder<User?>(
           stream: FirebaseAuth.instance.authStateChanges(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Scaffold(body: Center(child: CircularProgressIndicator()));
+              return const Scaffold(
+                body: Center(child: CircularProgressIndicator()),
+              );
             }
             if (snapshot.hasData) return const MainScreen();
             return const LoginScreen();

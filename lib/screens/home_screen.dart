@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/product.dart';
 import '../services/product_service.dart';
 import '../widgets/empty_state.dart';
@@ -21,7 +22,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Book Store')),
+      appBar: AppBar(title: const Text('ATHAR')),
       body: Column(
         children: [
           // Search bar (its look comes from the theme)
@@ -68,9 +69,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 }
                 // Keep only the products that match the search and the category.
                 final products = snapshot.data!.where((p) {
-                  final matchSearch = p.title.toLowerCase().contains(_search) ||
+                  final matchSearch =
+                      p.title.toLowerCase().contains(_search) ||
                       p.author.toLowerCase().contains(_search);
-                  final matchCategory = _category == 'All' || p.category == _category;
+                  final matchCategory =
+                      _category == 'All' || p.category == _category;
                   return matchSearch && matchCategory;
                 }).toList();
 

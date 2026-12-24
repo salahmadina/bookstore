@@ -1,0 +1,1465 @@
+﻿
+===== .\lib\main.dart =====
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'firebase_options.dart'; // created by the "flutterfire configure" command
+import 'providers/cart_provider.dart';
+import 'providers/favorites_provider.dart';
+import 'screens/login_screen.dart';
+import 'screens/main_screen.dart';
+import 'utils/app_theme.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => CartProvider()),
+        ChangeNotifierProvider(create: (_) => FavoritesProvider()),
+      ],
+      child: MaterialApp(
+        title: 'ATHAR',
+        debugShowCheckedModeBanner: false,
+        theme: appTheme,
+        home: StreamBuilder<User?>(
+          stream: FirebaseAuth.instance.authStateChanges(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Scaffold(
+                body: Center(child: CircularProgressIndicator()),
+              );
+            }
+            if (snapshot.hasData) return const MainScreen();
+            return const LoginScreen();
+          },
+        ),
+      ),
+    );
+  }
+}
+
+===== .\lib\data\sample_products.dart =====
+// Sample products. They are added to Firestore one time from the Profile screen.
+// Each 'image' is a photo in assets/images/ (see assets/images/README.md for the list).
+String _img(String name) => 'assets/images/$name.jpg';
+
+final List<Map<String, dynamic>> sampleProducts = [
+  // Novels
+  {'title': 'The Alchemist', 'author': 'Paulo Coelho', 'price': 180, 'category': 'Novels', 'image': _img('alchemist'), 'description': 'A shepherd boy travels to Egypt to find his treasure and his dream.'},
+  {'title': '1984', 'author': 'George Orwell', 'price': 200, 'category': 'Novels', 'image': _img('nineteen84'), 'description': 'A dark story about a society that is watched all the time.'},
+  {'title': 'Animal Farm', 'author': 'George Orwell', 'price': 150, 'category': 'Novels', 'image': _img('animalfarm'), 'description': 'Farm animals take control of the farm, and the story turns political.'},
+  {'title': 'The Great Gatsby', 'author': 'F. Scott Fitzgerald', 'price': 170, 'category': 'Novels', 'image': _img('gatsby'), 'description': 'A story about love, money and dreams in the 1920s.'},
+  {'title': 'To Kill a Mockingbird', 'author': 'Harper Lee', 'price': 190, 'category': 'Novels', 'image': _img('mockingbird'), 'description': 'A young girl learns about justice in a small town.'},
+  // Study Books
+  {'title': 'Clean Code', 'author': 'Robert C. Martin', 'price': 450, 'category': 'Study Books', 'image': _img('cleancode'), 'description': 'How to write code that is simple and easy to read.'},
+  {'title': 'Introduction to Algorithms', 'author': 'Thomas H. Cormen', 'price': 700, 'category': 'Study Books', 'image': _img('algorithms'), 'description': 'A big reference book about algorithms and data structures.'},
+  {'title': 'Python Crash Course', 'author': 'Eric Matthes', 'price': 380, 'category': 'Study Books', 'image': _img('python'), 'description': 'A hands-on book for learning Python with projects.'},
+  {'title': 'Head First Java', 'author': 'Kathy Sierra', 'price': 420, 'category': 'Study Books', 'image': _img('java'), 'description': 'An easy and visual way to learn Java.'},
+  {'title': 'Computer Networking', 'author': 'James Kurose', 'price': 600, 'category': 'Study Books', 'image': _img('networking'), 'description': 'Explains how the internet and computer networks work.'},
+  // Notebooks
+  {'title': 'A4 Spiral Notebook', 'author': 'Office Plus', 'price': 60, 'category': 'Notebooks', 'image': _img('spiral'), 'description': '100 sheets, lined paper, strong spiral cover.'},
+  {'title': 'Pocket Notebook', 'author': 'Office Plus', 'price': 30, 'category': 'Notebooks', 'image': _img('pocket'), 'description': 'Small notebook that fits in your pocket.'},
+  {'title': 'Hardcover Journal', 'author': 'Office Plus', 'price': 120, 'category': 'Notebooks', 'image': _img('journal'), 'description': 'Hard cover journal with a bookmark ribbon.'},
+  {'title': 'Graph Paper Notebook', 'author': 'Office Plus', 'price': 75, 'category': 'Notebooks', 'image': _img('graph'), 'description': 'Square grid paper for math and engineering.'},
+  {'title': 'Sticky Notes Pack', 'author': 'Office Plus', 'price': 40, 'category': 'Notebooks', 'image': _img('sticky'), 'description': 'Colorful sticky notes, 5 pads in one pack.'},
+  // Pens
+  {'title': 'Blue Ballpoint Pens (10)', 'author': 'Pen House', 'price': 50, 'category': 'Pens', 'image': _img('ballpoint'), 'description': 'Smooth blue ballpoint pens, pack of 10.'},
+  {'title': 'Gel Pen Set', 'author': 'Pen House', 'price': 90, 'category': 'Pens', 'image': _img('gelpen'), 'description': 'Gel pens in 12 colors.'},
+  {'title': 'Fountain Pen', 'author': 'Pen House', 'price': 250, 'category': 'Pens', 'image': _img('fountain'), 'description': 'A classic fountain pen with ink cartridges.'},
+  {'title': 'Highlighter Set', 'author': 'Pen House', 'price': 70, 'category': 'Pens', 'image': _img('highlighter'), 'description': '6 bright highlighters for studying.'},
+  {'title': 'Permanent Markers (4)', 'author': 'Pen House', 'price': 65, 'category': 'Pens', 'image': _img('markers'), 'description': 'Black and colored permanent markers.'},
+];
+
+===== .\lib\models\cart_item.dart =====
+// One product inside the cart, with its quantity.
+class CartItem {
+  final String id; // same as the product id
+  final String title;
+  final String image;
+  final double price;
+  final int quantity;
+
+  CartItem({
+    required this.id,
+    required this.title,
+    required this.image,
+    required this.price,
+    required this.quantity,
+  });
+
+  factory CartItem.fromMap(String id, Map<String, dynamic> data) {
+    return CartItem(
+      id: id,
+      title: data['title'] ?? '',
+      image: data['image'] ?? '',
+      price: (data['price'] ?? 0).toDouble(),
+      quantity: data['quantity'] ?? 1,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {'title': title, 'image': image, 'price': price, 'quantity': quantity};
+  }
+}
+
+===== .\lib\models\product.dart =====
+// One book or stationery item.
+class Product {
+  final String id;
+  final String title;
+  final String author;
+  final String category;
+  final String description;
+  final String image;
+  final double price;
+
+  Product({
+    required this.id,
+    required this.title,
+    required this.author,
+    required this.category,
+    required this.description,
+    required this.image,
+    required this.price,
+  });
+
+  // Make a Product from a Firestore document.
+  factory Product.fromMap(String id, Map<String, dynamic> data) {
+    return Product(
+      id: id,
+      title: data['title'] ?? '',
+      author: data['author'] ?? '',
+      category: data['category'] ?? '',
+      description: data['description'] ?? '',
+      image: data['image'] ?? '',
+      price: (data['price'] ?? 0).toDouble(),
+    );
+  }
+}
+
+===== .\lib\providers\cart_provider.dart =====
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import '../models/cart_item.dart';
+import '../models/product.dart';
+
+// Keeps the cart. The cart is saved in Firestore: users/{uid}/cart
+class CartProvider extends ChangeNotifier {
+  List<CartItem> items = [];
+  StreamSubscription? _cartSubscription;
+  late final StreamSubscription _authSubscription;
+
+  CartProvider() {
+    // When the user logs in or out, start or stop listening to his cart.
+    _authSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
+      _cartSubscription?.cancel();
+      if (user == null) {
+        items = [];
+        notifyListeners();
+        return;
+      }
+      _cartSubscription = FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('cart')
+          .snapshots()
+          .listen((snapshot) {
+        items = snapshot.docs
+            .map((doc) => CartItem.fromMap(doc.id, doc.data()))
+            .toList();
+        notifyListeners();
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _cartSubscription?.cancel();
+    _authSubscription.cancel();
+    super.dispose();
+  }
+
+  // The user's cart collection in Firestore.
+  CollectionReference<Map<String, dynamic>> get _cart => FirebaseFirestore
+      .instance
+      .collection('users')
+      .doc(FirebaseAuth.instance.currentUser!.uid)
+      .collection('cart');
+
+  // Total price = sum of (price x quantity)
+  double get total =>
+      items.fold(0, (acc, item) => acc + item.price * item.quantity);
+
+  // Number of all items (shown on the cart icon)
+  int get count => items.fold(0, (acc, item) => acc + item.quantity);
+
+  // Add one piece. If the product is already in the cart, quantity goes +1.
+  // (merge: true + increment does both cases in one step)
+  Future<void> add(Product product) {
+    return _cart.doc(product.id).set({
+      'title': product.title,
+      'image': product.image,
+      'price': product.price,
+      'quantity': FieldValue.increment(1),
+    }, SetOptions(merge: true));
+  }
+
+  // change = +1 or -1
+  Future<void> changeQuantity(CartItem item, int change) {
+    final newQuantity = item.quantity + change;
+    if (newQuantity < 1) return remove(item);
+    return _cart.doc(item.id).update({'quantity': newQuantity});
+  }
+
+  Future<void> remove(CartItem item) => _cart.doc(item.id).delete();
+
+  // Save the cart as an order, then empty the cart.
+  // Everything is in one batch, so it all succeeds or all fails.
+  Future<void> placeOrder() async {
+    if (items.isEmpty) return;
+    final batch = FirebaseFirestore.instance.batch();
+    batch.set(_cart.parent!.collection('orders').doc(), {
+      'items': items.map((item) => item.toMap()).toList(),
+      'total': total,
+      'date': FieldValue.serverTimestamp(),
+    });
+    for (final item in items) {
+      batch.delete(_cart.doc(item.id));
+    }
+    await batch.commit();
+  }
+}
+
+===== .\lib\providers\favorites_provider.dart =====
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+
+// Keeps the favorite product ids. Saved in Firestore: users/{uid}/favorites
+class FavoritesProvider extends ChangeNotifier {
+  Set<String> ids = {};
+  StreamSubscription? _favoritesSubscription;
+  late final StreamSubscription _authSubscription;
+
+  FavoritesProvider() {
+    _authSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
+      _favoritesSubscription?.cancel();
+      if (user == null) {
+        ids = {};
+        notifyListeners();
+        return;
+      }
+      _favoritesSubscription = FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('favorites')
+          .snapshots()
+          .listen((snapshot) {
+        ids = snapshot.docs.map((doc) => doc.id).toSet();
+        notifyListeners();
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _favoritesSubscription?.cancel();
+    _authSubscription.cancel();
+    super.dispose();
+  }
+
+  bool isFavorite(String productId) => ids.contains(productId);
+
+  // Add to favorites if it is not there, remove it if it is there.
+  Future<void> toggle(String productId) async {
+    final ref = FirebaseFirestore.instance
+        .collection('users')
+        .doc(FirebaseAuth.instance.currentUser!.uid)
+        .collection('favorites')
+        .doc(productId);
+    if (isFavorite(productId)) {
+      await ref.delete();
+    } else {
+      await ref.set({'addedAt': FieldValue.serverTimestamp()});
+    }
+  }
+}
+
+===== .\lib\screens\cart_screen.dart =====
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/cart_provider.dart';
+import '../utils/format.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/product_image.dart';
+
+// The shopping cart: change quantity, remove, see total, place order.
+class CartScreen extends StatelessWidget {
+  const CartScreen({super.key});
+
+  // Place the order and tell the user if it worked or failed.
+  Future<void> _placeOrder(BuildContext context, CartProvider cart) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await cart.placeOrder();
+      messenger.showSnackBar(const SnackBar(content: Text('Order placed!')));
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('Could not place the order, try again')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cart = context.watch<CartProvider>();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('My Cart')),
+      body: cart.items.isEmpty
+          ? const EmptyState(icon: Icons.shopping_cart_outlined, message: 'Your cart is empty')
+          : ListView.separated(
+              padding: const EdgeInsets.all(12),
+              itemCount: cart.items.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (_, i) {
+                final item = cart.items[i];
+                return Card(
+                  child: Row(
+                    children: [
+                      ProductImage(path: item.image, width: 80, height: 100),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            Text(
+                              formatPrice(item.price),
+                              style: TextStyle(color: Theme.of(context).colorScheme.primary),
+                            ),
+                            Row(
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.remove_circle_outline),
+                                  onPressed: () => cart.changeQuantity(item, -1),
+                                ),
+                                Text('${item.quantity}'),
+                                IconButton(
+                                  icon: const Icon(Icons.add_circle_outline),
+                                  onPressed: () => cart.changeQuantity(item, 1),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline, color: Colors.red),
+                        onPressed: () => cart.remove(item),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+      // Total price and the Place Order button
+      bottomNavigationBar: cart.items.isEmpty
+          ? null
+          : Container(
+              padding: const EdgeInsets.all(16),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              child: SafeArea(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Total', style: TextStyle(fontSize: 18)),
+                        Text(
+                          formatPrice(cart.total),
+                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () => _placeOrder(context, cart),
+                        child: const Text('Place Order'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+===== .\lib\screens\favorites_screen.dart =====
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../models/product.dart';
+import '../providers/favorites_provider.dart';
+import '../services/product_service.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/product_grid.dart';
+
+// Shows only the products the user marked with a heart.
+class FavoritesScreen extends StatefulWidget {
+  const FavoritesScreen({super.key});
+
+  @override
+  State<FavoritesScreen> createState() => _FavoritesScreenState();
+}
+
+class _FavoritesScreenState extends State<FavoritesScreen> {
+  final _productsStream = ProductService().getProducts();
+
+  @override
+  Widget build(BuildContext context) {
+    final favoriteIds = context.watch<FavoritesProvider>().ids;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Favorites')),
+      body: StreamBuilder<List<Product>>(
+        stream: _productsStream,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(child: Text('Error: ${snapshot.error}'));
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final products =
+              snapshot.data!.where((p) => favoriteIds.contains(p.id)).toList();
+
+          if (products.isEmpty) {
+            return const EmptyState(
+              icon: Icons.favorite_border,
+              message: 'No favorites yet',
+            );
+          }
+          return ProductGrid(products: products);
+        },
+      ),
+    );
+  }
+}
+
+===== .\lib\screens\home_screen.dart =====
+import 'package:flutter/material.dart';
+
+import '../models/product.dart';
+import '../services/product_service.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/product_grid.dart';
+
+// Shows all products, with search and category filter.
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final _productsStream = ProductService().getProducts();
+  final _categories = ['All', 'Novels', 'Study Books', 'Notebooks', 'Pens'];
+  String _search = '';
+  String _category = 'All';
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('ATHAR')),
+      body: Column(
+        children: [
+          // Search bar (its look comes from the theme)
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              decoration: const InputDecoration(
+                hintText: 'Search by title or author',
+                prefixIcon: Icon(Icons.search),
+              ),
+              onChanged: (value) =>
+                  setState(() => _search = value.trim().toLowerCase()),
+            ),
+          ),
+          // Category chips
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              children: [
+                for (final c in _categories)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: ChoiceChip(
+                      label: Text(c),
+                      selected: _category == c,
+                      onSelected: (_) => setState(() => _category = c),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          // Products grid
+          Expanded(
+            child: StreamBuilder<List<Product>>(
+              stream: _productsStream,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(child: Text('Error: ${snapshot.error}'));
+                }
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                // Keep only the products that match the search and the category.
+                final products = snapshot.data!.where((p) {
+                  final matchSearch =
+                      p.title.toLowerCase().contains(_search) ||
+                      p.author.toLowerCase().contains(_search);
+                  final matchCategory =
+                      _category == 'All' || p.category == _category;
+                  return matchSearch && matchCategory;
+                }).toList();
+
+                if (products.isEmpty) {
+                  return const EmptyState(
+                    icon: Icons.search_off,
+                    message: 'No products found',
+                  );
+                }
+                return ProductGrid(products: products);
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+===== .\lib\screens\login_screen.dart =====
+import 'package:flutter/material.dart';
+import '../services/auth_service.dart';
+import '../utils/validators.dart';
+import '../widgets/app_text_field.dart';
+import 'signup_screen.dart';
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _loading = false;
+
+  Future<void> _login() async {
+    if (!_formKey.currentState!.validate()) return; // stop if inputs are wrong
+    setState(() => _loading = true);
+    final error = await AuthService().login(_email.text.trim(), _password.text);
+    if (!mounted) return;
+    setState(() => _loading = false);
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+    }
+    // If there is no error, main.dart opens the app automatically.
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              children: [
+                CircleAvatar(
+                  radius: 45,
+                  backgroundColor: Colors.teal.shade50,
+                  child: const Icon(Icons.menu_book, size: 50, color: Colors.teal),
+                ),
+                const SizedBox(height: 12),
+                const Text('ATHAR', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+                const Text('Login to continue', style: TextStyle(color: Colors.grey)),
+                const SizedBox(height: 32),
+                AppTextField(
+                  controller: _email,
+                  label: 'Email',
+                  validator: validateEmail,
+                  keyboardType: TextInputType.emailAddress,
+                ),
+                AppTextField(
+                  controller: _password,
+                  label: 'Password',
+                  validator: validatePassword,
+                  isPassword: true,
+                ),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _loading ? null : _login,
+                    child: Text(_loading ? 'Please wait...' : 'Login'),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SignUpScreen()),
+                  ),
+                  child: const Text("Don't have an account? Sign Up"),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+===== .\lib\screens\main_screen.dart =====
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/cart_provider.dart';
+import '../services/product_service.dart';
+import 'cart_screen.dart';
+import 'favorites_screen.dart';
+import 'home_screen.dart';
+import 'profile_screen.dart';
+
+// The main screen with the bottom bar (Home, Favorites, Cart, Profile).
+class MainScreen extends StatefulWidget {
+  const MainScreen({super.key});
+
+  @override
+  State<MainScreen> createState() => _MainScreenState();
+}
+
+class _MainScreenState extends State<MainScreen> {
+  int _index = 0;
+  final _pages = const [HomeScreen(), FavoritesScreen(), CartScreen(), ProfileScreen()];
+
+  @override
+  void initState() {
+    super.initState();
+    // Developer helper: while testing (debug mode only) fill an empty store
+    // with the sample products. It never runs in the release app.
+    if (kDebugMode) ProductService().addSampleProductsIfEmpty();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cartCount = context.watch<CartProvider>().count;
+
+    return Scaffold(
+      body: _pages[_index],
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (i) => setState(() => _index = i),
+        destinations: [
+          const NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
+          const NavigationDestination(icon: Icon(Icons.favorite), label: 'Favorites'),
+          NavigationDestination(
+            icon: Badge(
+              label: Text('$cartCount'),
+              isLabelVisible: cartCount > 0,
+              child: const Icon(Icons.shopping_cart),
+            ),
+            label: 'Cart',
+          ),
+          const NavigationDestination(icon: Icon(Icons.person), label: 'Profile'),
+        ],
+      ),
+    );
+  }
+}
+
+===== .\lib\screens\orders_screen.dart =====
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import '../utils/format.dart';
+import '../widgets/empty_state.dart';
+
+// Shows the old orders of the user, newest first.
+class OrdersScreen extends StatelessWidget {
+  const OrdersScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Order History')),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance
+            .collection('users')
+            .doc(uid)
+            .collection('orders')
+            .orderBy('date', descending: true)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(child: Text('Error: ${snapshot.error}'));
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final orders = snapshot.data!.docs;
+          if (orders.isEmpty) {
+            return const EmptyState(icon: Icons.receipt_long_outlined, message: 'No orders yet');
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(12),
+            itemCount: orders.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            itemBuilder: (_, i) {
+              final order = orders[i].data();
+              final date = (order['date'] as Timestamp?)?.toDate();
+              final items = order['items'] as List;
+
+              return Card(
+                child: ExpansionTile(
+                  shape: const Border(), // remove the lines when opened
+                  title: Text('Total: ${formatPrice(order['total'] as num)}'),
+                  subtitle: Text(
+                    date == null ? '' : '${date.day}/${date.month}/${date.year}',
+                  ),
+                  children: [
+                    for (final item in items)
+                      ListTile(
+                        dense: true,
+                        title: Text(item['title']),
+                        trailing: Text('${item['quantity']} x ${formatPrice(item['price'])}'),
+                      ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+===== .\lib\screens\product_details_screen.dart =====
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../models/product.dart';
+import '../providers/cart_provider.dart';
+import '../providers/favorites_provider.dart';
+import '../utils/format.dart';
+import '../widgets/product_image.dart';
+
+// Shows the image, name, price and description of one product.
+class ProductDetailsScreen extends StatelessWidget {
+  final Product product;
+
+  const ProductDetailsScreen({super.key, required this.product});
+
+  @override
+  Widget build(BuildContext context) {
+    final isFavorite = context.watch<FavoritesProvider>().isFavorite(product.id);
+    final primary = Theme.of(context).colorScheme.primary;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(product.title),
+        actions: [
+          IconButton(
+            icon: Icon(
+              isFavorite ? Icons.favorite : Icons.favorite_border,
+              color: Colors.red,
+            ),
+            onPressed: () => context.read<FavoritesProvider>().toggle(product.id),
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Big photo with rounded bottom corners
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+              child: SizedBox(
+                height: 320,
+                width: double.infinity,
+                child: ProductImage(path: product.image),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Chip(label: Text(product.category)),
+                  const SizedBox(height: 8),
+                  Text(
+                    product.title,
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                  ),
+                  Text('by ${product.author}', style: const TextStyle(color: Colors.grey)),
+                  const SizedBox(height: 8),
+                  Text(
+                    formatPrice(product.price),
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: primary),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('Description', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text(product.description),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: ElevatedButton.icon(
+            icon: const Icon(Icons.add_shopping_cart),
+            label: const Text('Add to Cart'),
+            onPressed: () {
+              context.read<CartProvider>().add(product);
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(const SnackBar(content: Text('Added to cart')));
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+===== .\lib\screens\profile_screen.dart =====
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import '../services/auth_service.dart';
+import 'orders_screen.dart';
+
+// User name, email, order history and logout.
+class ProfileScreen extends StatelessWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser!;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profile')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          CircleAvatar(
+            radius: 40,
+            backgroundColor: Colors.teal.shade50,
+            child: const Icon(Icons.person, size: 40, color: Colors.teal),
+          ),
+          const SizedBox(height: 12),
+          // Read the user's name from Firestore. A stream (not a one-time read)
+          // so the name appears even if it was saved a moment after sign up.
+          StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots(),
+            builder: (context, snapshot) {
+              final name = snapshot.data?.data()?['name'] ?? '';
+              return Text(
+                name,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              );
+            },
+          ),
+          Text(
+            user.email ?? '',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.grey),
+          ),
+          const SizedBox(height: 24),
+          // White card that holds the menu items
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.receipt_long),
+                  title: const Text('Order History'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const OrdersScreen()),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.logout, color: Colors.red),
+                  title: const Text('Logout'),
+                  onTap: () => AuthService().logout(),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+===== .\lib\screens\signup_screen.dart =====
+import 'package:flutter/material.dart';
+import '../services/auth_service.dart';
+import '../utils/validators.dart';
+import '../widgets/app_text_field.dart';
+
+class SignUpScreen extends StatefulWidget {
+  const SignUpScreen({super.key});
+
+  @override
+  State<SignUpScreen> createState() => _SignUpScreenState();
+}
+
+class _SignUpScreenState extends State<SignUpScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _confirmPassword = TextEditingController();
+  bool _loading = false;
+
+  Future<void> _signUp() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _loading = true);
+    final error = await AuthService().signUp(
+      _name.text.trim(),
+      _email.text.trim(),
+      _password.text,
+    );
+    if (!mounted) return;
+    setState(() => _loading = false);
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+    } else {
+      Navigator.pop(context); // close this screen, the app opens behind it
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Sign Up')),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              children: [
+                AppTextField(controller: _name, label: 'Name', validator: validateName),
+                AppTextField(
+                  controller: _email,
+                  label: 'Email',
+                  validator: validateEmail,
+                  keyboardType: TextInputType.emailAddress,
+                ),
+                AppTextField(
+                  controller: _password,
+                  label: 'Password',
+                  validator: validatePassword,
+                  isPassword: true,
+                ),
+                AppTextField(
+                  controller: _confirmPassword,
+                  label: 'Confirm Password',
+                  isPassword: true,
+                  validator: (value) =>
+                      value != _password.text ? 'Passwords do not match' : null,
+                ),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _loading ? null : _signUp,
+                    child: Text(_loading ? 'Please wait...' : 'Create Account'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+===== .\lib\services\auth_service.dart =====
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+// Everything about sign up, login and logout.
+// Sign up and login return an error message, or null if everything is OK.
+class AuthService {
+  final _auth = FirebaseAuth.instance;
+
+  Future<String?> signUp(String name, String email, String password) async {
+    try {
+      final result = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      // Save the user's name and email in Firestore.
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(result.user!.uid)
+          .set({'name': name, 'email': email});
+      return null;
+    } on FirebaseException catch (e) {
+      // FirebaseException covers both Auth errors and Firestore errors.
+      return _friendlyMessage(e);
+    }
+  }
+
+  Future<String?> login(String email, String password) async {
+    try {
+      await _auth.signInWithEmailAndPassword(email: email, password: password);
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _friendlyMessage(e);
+    }
+  }
+
+  Future<void> logout() => _auth.signOut();
+
+  // Turns a Firebase error code into a short message the user understands.
+  String _friendlyMessage(FirebaseException e) {
+    switch (e.code) {
+      case 'invalid-credential': // newer Firebase: wrong email OR wrong password
+      case 'wrong-password':
+      case 'user-not-found':
+        return 'Wrong email or password';
+      case 'invalid-email':
+        return 'Enter a valid email';
+      case 'email-already-in-use':
+        return 'This email already has an account';
+      case 'weak-password':
+        return 'Password is too weak (use at least 6 characters)';
+      case 'too-many-requests':
+        return 'Too many attempts, try again later';
+      case 'network-request-failed':
+        return 'No internet connection';
+      default:
+        return 'Something went wrong, try again';
+    }
+  }
+}
+
+===== .\lib\services\product_service.dart =====
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../data/sample_products.dart';
+import '../models/product.dart';
+
+// Reads products from Firestore.
+class ProductService {
+  final _products = FirebaseFirestore.instance.collection('products');
+
+  // A live list of all products (updates automatically).
+  Stream<List<Product>> getProducts() {
+    return _products.snapshots().map(
+          (snapshot) => snapshot.docs
+              .map((doc) => Product.fromMap(doc.id, doc.data()))
+              .toList(),
+        );
+  }
+
+  // Adds the sample products to Firestore, only if there are no products yet.
+  // The document id is the image name (e.g. "alchemist").
+  Future<void> addSampleProductsIfEmpty() async {
+    final existing = await _products.limit(1).get();
+    if (existing.docs.isNotEmpty) return;
+    final batch = FirebaseFirestore.instance.batch();
+    for (final product in sampleProducts) {
+      final id = (product['image'] as String).split('/').last.split('.').first;
+      batch.set(_products.doc(id), product);
+    }
+    await batch.commit();
+  }
+}
+
+===== .\lib\utils\app_theme.dart =====
+import 'package:flutter/material.dart';
+
+// One theme for the whole app, so all screens look the same.
+// Change the colors here and the whole app changes.
+const _background = Color(0xFFF6F7F9);
+
+final appTheme = ThemeData(
+  useMaterial3: true,
+  colorSchemeSeed: Colors.teal,
+  scaffoldBackgroundColor: _background,
+  appBarTheme: const AppBarTheme(
+    centerTitle: true,
+    scrolledUnderElevation: 0,
+    backgroundColor: _background,
+    foregroundColor: Colors.black87,
+    titleTextStyle: TextStyle(
+      color: Colors.black87,
+      fontSize: 20,
+      fontWeight: FontWeight.bold,
+    ),
+  ),
+  // All cards: white, rounded, soft border instead of a heavy shadow
+  cardTheme: CardThemeData(
+    color: Colors.white,
+    elevation: 0,
+    margin: EdgeInsets.zero,
+    clipBehavior: Clip.antiAlias,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(color: Colors.grey.shade200),
+    ),
+  ),
+  // All text fields (login, sign up, search): white, rounded, no border line
+  inputDecorationTheme: InputDecorationTheme(
+    filled: true,
+    fillColor: Colors.white,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide.none,
+    ),
+  ),
+  // All main buttons: teal, rounded
+  elevatedButtonTheme: ElevatedButtonThemeData(
+    style: ElevatedButton.styleFrom(
+      backgroundColor: Colors.teal,
+      foregroundColor: Colors.white,
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+  ),
+  snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+);
+
+===== .\lib\utils\format.dart =====
+// Shows a price like "180 EGP".
+String formatPrice(num price) => '${price.toStringAsFixed(0)} EGP';
+
+===== .\lib\utils\validators.dart =====
+// Input validation. Each function returns an error text, or null if OK.
+
+String? validateName(String? value) {
+  if (value == null || value.trim().isEmpty) return 'Enter your name';
+  return null;
+}
+
+// Simple email check: text@text.text (no spaces)
+final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+String? validateEmail(String? value) {
+  if (value == null || value.trim().isEmpty) return 'Enter your email';
+  if (!_emailPattern.hasMatch(value.trim())) return 'Enter a valid email';
+  return null;
+}
+
+String? validatePassword(String? value) {
+  if (value == null || value.isEmpty) return 'Enter your password';
+  if (value.length < 6) return 'Password must be at least 6 characters';
+  return null;
+}
+
+===== .\lib\widgets\app_text_field.dart =====
+import 'package:flutter/material.dart';
+
+// A text field used in the login and sign up screens.
+// Its look (white, rounded) comes from the theme in app_theme.dart.
+class AppTextField extends StatelessWidget {
+  final TextEditingController controller;
+  final String label;
+  final String? Function(String?) validator;
+  final bool isPassword;
+  final TextInputType keyboardType;
+
+  const AppTextField({
+    super.key,
+    required this.controller,
+    required this.label,
+    required this.validator,
+    this.isPassword = false,
+    this.keyboardType = TextInputType.text,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: TextFormField(
+        controller: controller,
+        obscureText: isPassword,
+        keyboardType: keyboardType,
+        validator: validator,
+        decoration: InputDecoration(labelText: label),
+      ),
+    );
+  }
+}
+
+===== .\lib\widgets\empty_state.dart =====
+import 'package:flutter/material.dart';
+
+// A big icon with a message, for empty lists (cart, favorites, orders...).
+class EmptyState extends StatelessWidget {
+  final IconData icon;
+  final String message;
+
+  const EmptyState({super.key, required this.icon, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 72, color: Colors.grey.shade400),
+          const SizedBox(height: 12),
+          Text(message, style: TextStyle(fontSize: 16, color: Colors.grey.shade600)),
+        ],
+      ),
+    );
+  }
+}
+
+===== .\lib\widgets\product_card.dart =====
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../models/product.dart';
+import '../providers/favorites_provider.dart';
+import '../screens/product_details_screen.dart';
+import '../utils/format.dart';
+import 'product_image.dart';
+
+// The small card of one product in the home grid.
+class ProductCard extends StatelessWidget {
+  final Product product;
+
+  const ProductCard({super.key, required this.product});
+
+  @override
+  Widget build(BuildContext context) {
+    final isFavorite = context.watch<FavoritesProvider>().isFavorite(product.id);
+
+    return Card(
+      child: InkWell(
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => ProductDetailsScreen(product: product)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ProductImage(path: product.image),
+                  Positioned(
+                    top: 4,
+                    right: 4,
+                    child: IconButton(
+                      style: IconButton.styleFrom(backgroundColor: Colors.white70),
+                      icon: Icon(
+                        isFavorite ? Icons.favorite : Icons.favorite_border,
+                        color: Colors.red,
+                      ),
+                      onPressed: () =>
+                          context.read<FavoritesProvider>().toggle(product.id),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    product.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    product.author,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.grey),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    formatPrice(product.price),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+===== .\lib\widgets\product_grid.dart =====
+import 'package:flutter/material.dart';
+import '../models/product.dart';
+import 'product_card.dart';
+
+// The 2-column grid of product cards (used by Home and Favorites).
+class ProductGrid extends StatelessWidget {
+  final List<Product> products;
+
+  const ProductGrid({super.key, required this.products});
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.builder(
+      padding: const EdgeInsets.all(12),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        childAspectRatio: 0.65,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+      ),
+      itemCount: products.length,
+      itemBuilder: (_, i) => ProductCard(product: products[i]),
+    );
+  }
+}
+
+===== .\lib\widgets\product_image.dart =====
+import 'package:flutter/material.dart';
+
+// Shows a product photo from the assets folder (assets/images/).
+// One widget used everywhere (card, details, cart).
+// If the file is missing, a grey placeholder with the file name is shown,
+// so you know which photo you still have to add.
+class ProductImage extends StatelessWidget {
+  final String path;
+  final double? width;
+  final double? height;
+
+  const ProductImage({super.key, required this.path, this.width, this.height});
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.asset(
+      path,
+      width: width,
+      height: height,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => _placeholder(),
+    );
+  }
+
+  Widget _placeholder() {
+    return Container(
+      width: width,
+      height: height,
+      color: Colors.grey.shade200,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.image_outlined, color: Colors.grey.shade500, size: 32),
+          Text(
+            path.split('/').last, // the file name you must add
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+===== .\test\widget_test.dart =====
+import 'package:flutter_test/flutter_test.dart';
+import 'package:bookstore/models/product.dart';
+import 'package:bookstore/utils/format.dart';
+import 'package:bookstore/utils/validators.dart';
+
+// Simple tests for the logic that does not need Firebase.
+// Run them with: flutter test
+void main() {
+  group('validators', () {
+    test('email', () {
+      expect(validateEmail(''), isNotNull);
+      expect(validateEmail('abc'), isNotNull);
+      expect(validateEmail('a@b'), isNotNull);
+      expect(validateEmail('a b@c.com'), isNotNull);
+      expect(validateEmail('ahmed@mail.com'), isNull);
+    });
+
+    test('password', () {
+      expect(validatePassword('123'), isNotNull);
+      expect(validatePassword('123456'), isNull);
+    });
+
+    test('name', () {
+      expect(validateName('  '), isNotNull);
+      expect(validateName('Sara'), isNull);
+    });
+  });
+
+  test('formatPrice', () {
+    expect(formatPrice(180), '180 EGP');
+    expect(formatPrice(99.6), '100 EGP');
+  });
+
+  test('Product.fromMap fills missing fields', () {
+    final p = Product.fromMap('x1', {'title': 'Book', 'price': 50});
+    expect(p.id, 'x1');
+    expect(p.title, 'Book');
+    expect(p.author, '');
+    expect(p.price, 50.0);
+  });
+}
